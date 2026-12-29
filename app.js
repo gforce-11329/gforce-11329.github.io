@@ -26,11 +26,13 @@ const ICONS = {
   trash:'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13',
   edit: 'M4 20h4L19 9l-4-4L4 16z M14 6l4 4',
   bell: 'M6 9a6 6 0 0 1 12 0c0 6 3 8 3 8H3s3-2 3-8 M10 21a2.2 2.2 0 0 0 4 0',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21v-1a8 8 0 0 1 16 0v1',
   phone:'M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z M11 18h2'
 };
 const ic = k => `<svg class="svg" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>`;
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const first = n => String(n || '').split(' ')[0];
+const callName = u => u.nickname || first(u.name);
 const longDate = d => new Date(d + 'T12:00:00').toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
 const shortDate = d => new Date(d + 'T12:00:00').toLocaleDateString('he-IL', { day: 'numeric', month: 'long' });
 const cnt = (n, one, many) => n === 1 ? one : `${n} ${many}`;
@@ -68,7 +70,8 @@ function render() {
   const s = SCREENS[state.screen];
   const body = state.screen === 'login' ? loginHtml() : s ? frame(s.html()) : `<div class="loading">טוען…</div>`;
   let win = '';
-  if (state.screen === 'tasks' && T()) win = state.draft ? draftHtml() : state.view ? viewHtml() : '';
+  if (state.modal && state.modal.type === 'me') win = meHtml();
+  else if (state.screen === 'tasks' && T()) win = state.draft ? draftHtml() : state.view ? viewHtml() : '';
   else if (state.modal) win = modalHtml();
   root.innerHTML = body + win;
 }
@@ -121,7 +124,7 @@ function frame(inner) {
       <div class="brand"><div class="t">ג'י פורס</div><div class="s">קבוצה 11329 · עונה 27</div></div>
       <nav class="nav">${nav.map(k => `<button class="${state.screen === k ? 'on' : ''}" data-act="go" data-v="${k}" ${state.screen === k ? 'aria-current="page"' : ''} aria-label="${SCREENS[k].title}">${ic(SCREENS[k].icon)}<span>${SCREENS[k].title}</span></button>`).join('')}</nav>
       <span class="spacer"></span>
-      <div class="who"><b>${esc(me.name)}</b><div>${esc(me.deptName || '')}</div></div>
+      <button class="btn ghost sm mebtn" data-act="me" aria-label="הפרטים שלי">${ic('user')}<span class="who"><b>${esc(me.nickname || me.name)}</b><div>${esc(me.deptName || '')}</div></span></button>
       <button class="btn ghost sm" data-act="logout" aria-label="יציאה">${ic('out')}<span class="lbl">יציאה</span></button>
     </header>
     <main>${offlineBar()}${inner}</main>`;
@@ -194,7 +197,7 @@ function homeHtml() {
   const top = errBox() + okBox() + phoneBox();
   if (r === 'student') {
     const open = h.mine.filter(t => t.status !== 'done');
-    return head(me.deptName, `היי ${first(me.name)}`, 'icon-tasks', '', open.length ? `יש לך ${cnt(open.length, 'משימה פתוחה אחת', 'משימות פתוחות')}` : 'אין לך משימות פתוחות') + top
+    return head(me.deptName, `היי ${callName(me)}`, 'icon-tasks', '', open.length ? `יש לך ${cnt(open.length, 'משימה פתוחה אחת', 'משימות פתוחות')}` : 'אין לך משימות פתוחות') + top
       + `<div class="g g2"><div class="box">${bh('המשימות שלי', countChip(open.length))}
           ${h.mine.length ? `<ul class="q">${h.mine.map(t => taskLi(t)).join('')}</ul>` : emptyHtml('אין לך משימות כרגע', 'כשראש הצוות ישבץ אותך למשימה, היא תופיע כאן.')}
           <button class="btn ghost sm" style="margin-top:10px" data-act="go" data-v="tasks">לכל המשימות</button></div>
@@ -218,7 +221,7 @@ function homeHtml() {
   }
   if (r === 'mentor' || r === 'captain') {
     const a = h.activity, N = h.inactiveDays;
-    return head(`${h.roleName} · עונה ${h.team.season}`, `שלום, ${first(me.name)}`, '') + top
+    return head(`${h.roleName} · עונה ${h.team.season}`, `שלום, ${callName(me)}`, '') + top
       + heroBox(h.next)
       + `<div class="g g4" style="margin-bottom:16px">
           <div class="box stat"><div class="lbl">נכנסו ב-${N} הימים האחרונים</div><div class="num">${a.active}<span class="muted of"> / ${a.team}</span></div></div>
@@ -238,7 +241,7 @@ function homeHtml() {
         </div>`;
   }
   // parent
-  return head(h.child ? `${h.child.name} · ${h.child.dept}` : '', `שלום, ${first(me.name)}`, '') + top
+  return head(h.child ? `${h.child.name} · ${h.child.dept}` : '', `שלום, ${callName(me)}`, '') + top
     + heroBox(h.next)
     + `<div class="box">${bh('מה קורה בעונה')}
         ${h.season.length ? `<ul class="q">${h.season.map(e => `<li><span class="ttl">${esc(e.title)}</span><span class="spacer"></span><span class="chip">${shortDate(e.date)}</span></li>`).join('')}</ul>` : '<div class="small muted">אין אירועים קרובים.</div>'}
@@ -586,7 +589,7 @@ function membersHtml() {
   if (d.canManage) groups.push(['הורים', ms.filter(u => u.role === 'parent')]);
   const nameOfM = id => (ms.find(u => u.id === id) || {}).name || '—';
   const row = u => `<li>
-    <div class="main"><b>${esc(u.name)}</b>${u.role === 'lead' ? ' <span class="chip blue">ראש צוות</span>' : ''}
+    <div class="main"><b>${esc(u.name)}</b>${u.nickname ? ` <span class="muted">(${esc(u.nickname)})</span>` : ''}${u.role === 'lead' ? ' <span class="chip blue">ראש צוות</span>' : ''}
       <div class="meta">${u.role !== 'lead' && u.role !== 'student' ? esc(R[u.role]) + ' · ' : ''}${u.role === 'parent' ? 'הורה של ' + esc(nameOfM(u.child_id)) + ' · ' : ''}
         ${u.phone ? `<a class="num" dir="ltr" href="tel:${esc(u.phone.replace(/[^0-9+]/g, ''))}">${esc(u.phone)}</a>` : 'אין טלפון'}${u.email ? ` · <bdi>${esc(u.email)}</bdi>` : ''}</div>
       ${d.canManage ? `<div class="meta">שם משתמש: <span class="uname">${esc(u.username || '—')}</span>${u.pw_at ? ` · סיסמה נקבעה ${shortDate(u.pw_at)}` : ''}</div>` : ''}</div>
@@ -618,6 +621,27 @@ function modalHtml() {
   return t === 'event' ? eventHtml() : t === 'user' ? userHtml() : t === 'del' ? delHtml() : t === 'roster' ? rosterHtml() : t === 'emerg' ? emergHtml() : t === 'rosterDone' ? rosterDoneHtml() : '';
 }
 
+/** My details: everyone, from the button with their name in the top bar. */
+function meHtml() {
+  const m = state.modal;
+  const pushLine = Push.on ? 'ההתראות פועלות בטלפון הזה.'
+    : !GF_CONFIG.FIREBASE ? 'ההתראות עוד לא הופעלו במערכת.'
+    : Push.needsHomeScreen ? 'באייפון מוסיפים קודם את המערכת למסך הבית: בספארי, כפתור השיתוף ואז "הוספה למסך הבית".'
+    : Push.permission === 'denied' ? 'ההתראות חסומות בדפדפן. אפשר לפתוח אותן בהגדרות של האתר.'
+    : !Push.supported ? 'הדפדפן הזה לא תומך בהתראות.' : '';
+  return win('הפרטים שלי', `
+    <label class="fld"><span>כינוי</span><input class="inp" data-mset="nickname" maxlength="20" value="${esc(m.nickname)}" placeholder="איך לקרוא לך במערכת"></label>
+    <div class="small muted" style="margin:-6px 0 12px">חברי הקבוצה שרואים את הפרטים שלך יראו גם את הכינוי. במשימות מופיע השם המלא.</div>
+    <div class="grp">פרטי כניסה</div>
+    <label class="fld"><span>שם משתמש</span><input class="inp ltr" data-mset="username" maxlength="24" autocapitalize="none" autocomplete="username" spellcheck="false" value="${esc(m.username)}"></label>
+    <label class="fld"><span>סיסמה חדשה</span><div class="pw"><input class="inp ltr" data-mset="password" type="password" autocomplete="new-password" value="${esc(m.password)}" placeholder="ריק = בלי שינוי"><button type="button" data-act="showPw">הצגה</button></div></label>
+    <label class="fld"><span>הסיסמה הנוכחית</span><div class="pw"><input class="inp ltr" data-mset="current" type="password" autocomplete="current-password" value="${esc(m.current)}"><button type="button" data-act="showPw">הצגה</button></div></label>
+    <div class="small muted">צריך אותה רק כדי לשנות שם משתמש או סיסמה. סיסמה חדשה: לפחות 6 תווים. היא נשמרת מוצפנת, ומנתקת מכשירים אחרים.</div>
+    <div class="grp">התראות לטלפון</div>
+    ${pushLine ? `<div class="small muted">${pushLine}</div>` : `<button class="btn ghost sm" data-act="pushOn" ${state.working ? 'disabled' : ''}>${ic('bell')}${state.working === 'push' ? 'מפעילים…' : 'הפעלת התראות'}</button>`}`,
+    `<span class="spacer"></span><button class="btn ghost" data-act="close">ביטול</button><button class="btn primary" data-act="meSave" ${state.working ? 'disabled' : ''}>${state.working ? 'שומרים…' : 'שמירה'}</button>`, 440);
+}
+
 function userHtml() {
   const m = state.modal, d = state.members, R = d.roleNames;
   const children = d.members.filter(u => u.role === 'student' || u.role === 'lead' || u.role === 'captain');
@@ -625,6 +649,7 @@ function userHtml() {
   const self = m.id === d.me.id;
   return win(m.id ? 'עריכת משתמש' : 'משתמש חדש', `
     <label class="fld"><span>שם מלא <span class="req">*</span></span><input class="inp" data-mset="name" maxlength="60" value="${esc(m.name)}"></label>
+    <label class="fld"><span>כינוי</span><input class="inp" data-mset="nickname" maxlength="20" value="${esc(m.nickname)}"></label>
     <div class="fld"><span>תפקיד <span class="req">*</span></span>${self ? `<div>${R.mentor} <span class="small muted">(את התפקיד של עצמך אי אפשר לשנות)</span></div>`
       : `<div class="chips">${['student', 'lead', 'captain', 'mentor', 'parent'].map(k => chip('role', k, R[k])).join('')}</div>`}</div>
     ${m.role === 'student' || m.role === 'lead' ? `<div class="fld"><span>מחלקה <span class="req">*</span></span><div class="chips">${d.depts.map(x => chip('dept', x.id, esc(x.name))).join('')}</div></div>` : ''}
@@ -903,6 +928,25 @@ root.addEventListener('click', async e => {
       break;
     }
 
+    /* my details */
+    case 'me': {
+      const u = (state[state.screen] || {}).me || Api.lastUser || {};
+      state.modal = { type: 'me', nickname: u.nickname || '', username: u.username || '', username0: u.username || '', password: '', current: '' };
+      state.viewErr = ''; state.msg = ''; render(); break;
+    }
+    case 'meSave': {
+      const m = state.modal, newName = m.username.trim().toLowerCase() !== m.username0;
+      if ((newName || m.password) && !m.current) { state.viewErr = 'כדי לשנות שם משתמש או סיסמה צריך להקליד את הסיסמה הנוכחית.'; render(); break; }
+      act(() => Api.saveMe({ nickname: m.nickname, username: m.username, password: m.password, current: m.current }), r => {
+        ['home', 'tasks', 'season', 'members'].forEach(k => { if (state[k]) state[k].me = r.me; });
+        const row = state.members && state.members.members.find(u => u.id === r.me.id);
+        if (row) { row.nickname = r.me.nickname; if ('username' in row) row.username = r.me.username; }
+        state.modal = null;
+        state.msg = 'הפרטים נשמרו.' + (newName ? ` בכניסה הבאה: ${r.me.username}.` : '') + (m.password ? ' הסיסמה הקודמת כבר לא עובדת.' : '');
+      });
+      break;
+    }
+
     /* season */
     case 'eventNew': state.modal = { type: 'event', title: '', date: '', kind: 'event' }; state.msg = ''; render(); break;
     case 'eventEdit': { const e2 = state.season.events.find(x => x.id === id); state.modal = Object.assign({ type: 'event' }, e2); state.msg = ''; render(); break; }
@@ -920,16 +964,16 @@ root.addEventListener('click', async e => {
     }
 
     /* members */
-    case 'userNew': state.modal = { type: 'user', name: '', role: 'student', dept: '', phone: '', email: '', child_id: '', username: '', password: '', show: false }; state.msg = ''; render(); break;
+    case 'userNew': state.modal = { type: 'user', name: '', nickname: '', role: 'student', dept: '', phone: '', email: '', child_id: '', username: '', password: '', show: false }; state.msg = ''; render(); break;
     case 'userEdit': {
       const u = state.members.members.find(x => x.id === id);
-      state.modal = { type: 'user', id: u.id, role0: u.role, name: u.name, role: u.role, dept: u.dept, phone: u.phone, email: u.email, child_id: u.child_id || '', username: u.username, password: '', show: false };
+      state.modal = { type: 'user', id: u.id, role0: u.role, name: u.name, nickname: u.nickname || '', role: u.role, dept: u.dept, phone: u.phone, email: u.email, child_id: u.child_id || '', username: u.username, password: '', show: false };
       state.msg = ''; render(); break;
     }
     case 'mShow': state.modal.show = !state.modal.show; render(); break;
     case 'genPw': state.modal.password = genPw(); state.modal.show = true; render(); break;
     case 'userSave': {
-      const m = state.modal, body = { id: m.id, name: m.name, role: m.role, dept: m.dept, phone: m.phone, email: m.email, child_id: m.child_id, username: m.username, password: m.password };
+      const m = state.modal, body = { id: m.id, name: m.name, nickname: m.nickname, role: m.role, dept: m.dept, phone: m.phone, email: m.email, child_id: m.child_id, username: m.username, password: m.password };
       act(() => Api.saveUser(body), r => {
         state.members = r.screen; state.modal = null;
         state.msg = m.id ? `הפרטים של ${m.name.trim()} נשמרו.${m.password ? ' הסיסמה הקודמת כבר לא עובדת.' : ''}` : `נוסף משתמש חדש: ${m.name.trim()}. שם המשתמש: ${m.username.trim().toLowerCase()}.`;

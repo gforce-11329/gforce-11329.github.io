@@ -11,7 +11,7 @@
  * Calls to the server (POST to Apps Script) never pass through this cache;
  * store.js keeps the last answer of each screen instead.
  */
-const VERSION = 'gf-20261214-0945';
+const VERSION = 'gf-20261229-2127';
 const SHELL = [
   './', 'index.html', 'styles.css', 'config.js', 'store.js', 'api.js', 'push.js', 'xlsx.js', 'app.js', 'manifest.json',
   'img/login.jpg', 'img/hero-bg.jpg', 'img/icon-tasks.jpg', 'img/empty-tasks.jpg',

@@ -207,6 +207,8 @@ const Api = (() => {
     },
     /** When the cards on the phone were last refreshed (captain), or null. */
     async cardsSavedAt() { const c = await Store.get(K('cards')); return c ? c.saved : null; },
+    /** My own nickname, username and password. */
+    async saveMe(d) { const r = await call('me.save', d); write(USER, JSON.stringify(r.me)); return r; },
     saveUser: u => call('user.save', u),
     deleteUser: id => call('user.delete', { id }),
     roster: (rows, dryRun) => call('roster.import', { rows, dryRun }),
